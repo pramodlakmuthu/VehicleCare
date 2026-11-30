@@ -19,6 +19,12 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout btnMaintenanceReminders;
     private LinearLayout btnDocumentExpiry;
 
+    // Dashboard summary TextViews
+    private TextView tvTotalVehicles;
+    private TextView tvTotalServices;
+    private TextView tvTotalReminders;
+    private TextView tvTotalDocuments;
+
     private DatabaseHelper databaseHelper;
 
     @Override
@@ -32,6 +38,12 @@ public class MainActivity extends AppCompatActivity {
         btnMaintenanceReminders =
                 findViewById(R.id.btnMaintenanceReminders);
         btnDocumentExpiry = findViewById(R.id.btnDocumentExpiry);
+
+        // Connect dashboard summary TextViews
+        tvTotalVehicles = findViewById(R.id.tvTotalVehicles);
+        tvTotalServices = findViewById(R.id.tvTotalServices);
+        tvTotalReminders = findViewById(R.id.tvTotalReminders);
+        tvTotalDocuments = findViewById(R.id.tvTotalDocuments);
 
         databaseHelper = new DatabaseHelper(this);
 
@@ -72,17 +84,40 @@ public class MainActivity extends AppCompatActivity {
         });
 
         displayVehicles();
+        updateDashboardCounts();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
 
-        if (databaseHelper != null && vehicleContainer != null) {
+        if (databaseHelper != null) {
             displayVehicles();
+            updateDashboardCounts();
         }
     }
 
+    // Update dashboard summary numbers
+    private void updateDashboardCounts() {
+
+        tvTotalVehicles.setText(
+                String.valueOf(databaseHelper.getVehicleCount())
+        );
+
+        tvTotalServices.setText(
+                String.valueOf(databaseHelper.getServiceCount())
+        );
+
+        tvTotalReminders.setText(
+                String.valueOf(databaseHelper.getReminderCount())
+        );
+
+        tvTotalDocuments.setText(
+                String.valueOf(databaseHelper.getDocumentCount())
+        );
+    }
+
+    // Display saved vehicles
     private void displayVehicles() {
 
         vehicleContainer.removeAllViews();
