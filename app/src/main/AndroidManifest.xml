@@ -15,6 +15,7 @@
         <activity android:name=".AddVehicleActivity" />
         <activity android:name=".ServiceHistoryActivity" />
         <activity android:name=".MaintenanceRemindersActivity" />
+        <activity android:name=".DocumentExpiryActivity" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

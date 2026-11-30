@@ -12,11 +12,12 @@ import java.util.ArrayList;
 public class DatabaseHelper extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "vehiclecare.db";
-    private static final int DATABASE_VERSION = 3;
+    private static final int DATABASE_VERSION = 4;
 
     private static final String TABLE_VEHICLES = "vehicles";
     private static final String TABLE_SERVICES = "service_records";
     private static final String TABLE_REMINDERS = "maintenance_reminders";
+    private static final String TABLE_DOCUMENTS = "vehicle_documents";
 
     public DatabaseHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -44,6 +45,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         createServiceTable(db);
         createReminderTable(db);
+        createDocumentTable(db);
     }
 
     // Create service history table
@@ -79,6 +81,22 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.execSQL(createReminderTable);
     }
 
+    // Create document expiry table
+    private void createDocumentTable(SQLiteDatabase db) {
+
+        String createDocumentTable =
+                "CREATE TABLE vehicle_documents (" +
+                        "document_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                        "vehicle_id INTEGER, " +
+                        "document_type TEXT, " +
+                        "expiry_date TEXT, " +
+                        "description TEXT, " +
+                        "FOREIGN KEY(vehicle_id) REFERENCES vehicles(id) " +
+                        "ON DELETE CASCADE)";
+
+        db.execSQL(createDocumentTable);
+    }
+
     @Override
     public void onUpgrade(SQLiteDatabase db,
                           int oldVersion,
@@ -90,6 +108,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         if (oldVersion < 3) {
             createReminderTable(db);
+        }
+
+        if (oldVersion < 4) {
+            createDocumentTable(db);
         }
     }
 
@@ -334,4 +356,67 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return reminderList;
     }
 
+    // Insert document
+    public boolean insertDocument(int vehicleId,
+                                  String documentType,
+                                  String expiryDate,
+                                  String description) {
+
+        SQLiteDatabase db = this.getWritableDatabase();
+
+        ContentValues values = new ContentValues();
+
+        values.put("vehicle_id", vehicleId);
+        values.put("document_type", documentType);
+        values.put("expiry_date", expiryDate);
+        values.put("description", description);
+
+        long result = db.insert(TABLE_DOCUMENTS, null, values);
+
+        return result != -1;
+    }
+
+    // Get all documents
+    public ArrayList<String> getAllDocuments() {
+
+        ArrayList<String> documentList = new ArrayList<>();
+
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        Cursor cursor = db.rawQuery(
+                "SELECT vehicles.car_name, " +
+                        "vehicles.registration, " +
+                        "vehicle_documents.document_type, " +
+                        "vehicle_documents.expiry_date, " +
+                        "vehicle_documents.description " +
+                        "FROM vehicle_documents " +
+                        "INNER JOIN vehicles " +
+                        "ON vehicle_documents.vehicle_id = vehicles.id " +
+                        "ORDER BY vehicle_documents.document_id DESC",
+                null
+        );
+
+        if (cursor.moveToFirst()) {
+            do {
+                String carName = cursor.getString(0);
+                String registration = cursor.getString(1);
+                String type = cursor.getString(2);
+                String date = cursor.getString(3);
+                String description = cursor.getString(4);
+
+                String documentDetails =
+                        carName + " (" + registration + ")\n" +
+                                "Document: " + type + "\n" +
+                                "Expiry Date: " + date + "\n" +
+                                "Description: " + description;
+
+                documentList.add(documentDetails);
+
+            } while (cursor.moveToNext());
+        }
+
+        cursor.close();
+
+        return documentList;
+    }
 }

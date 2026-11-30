@@ -17,6 +17,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout vehicleContainer;
     private LinearLayout btnServiceHistory;
     private LinearLayout btnMaintenanceReminders;
+    private LinearLayout btnDocumentExpiry;
 
     private DatabaseHelper databaseHelper;
 
@@ -30,6 +31,7 @@ public class MainActivity extends AppCompatActivity {
         btnServiceHistory = findViewById(R.id.btnServiceHistory);
         btnMaintenanceReminders =
                 findViewById(R.id.btnMaintenanceReminders);
+        btnDocumentExpiry = findViewById(R.id.btnDocumentExpiry);
 
         databaseHelper = new DatabaseHelper(this);
 
@@ -56,6 +58,15 @@ public class MainActivity extends AppCompatActivity {
             Intent intent = new Intent(
                     MainActivity.this,
                     MaintenanceRemindersActivity.class
+            );
+            startActivity(intent);
+        });
+
+        // Open Document Expiry Tracker screen
+        btnDocumentExpiry.setOnClickListener(v -> {
+            Intent intent = new Intent(
+                    MainActivity.this,
+                    DocumentExpiryActivity.class
             );
             startActivity(intent);
         });
