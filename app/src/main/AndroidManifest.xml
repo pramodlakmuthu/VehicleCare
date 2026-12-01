@@ -13,18 +13,29 @@
         android:theme="@style/Theme.Vehicle_Care">
 
         <activity android:name=".AddVehicleActivity" />
+
         <activity android:name=".ServiceHistoryActivity" />
+
         <activity android:name=".MaintenanceRemindersActivity" />
+
         <activity android:name=".DocumentExpiryActivity" />
+
+        <activity
+            android:name=".VehicleDetailsActivity"
+            android:exported="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
+
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
         </activity>
+
     </application>
 
 </manifest>
