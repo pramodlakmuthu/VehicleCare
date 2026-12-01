@@ -504,4 +504,33 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return count;
     }
 
+    // Get details of one vehicle using its ID
+    public ArrayList<String> getVehicleDetails(int vehicleId) {
+
+        ArrayList<String> vehicleDetails = new ArrayList<>();
+
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        Cursor cursor = db.rawQuery(
+                "SELECT car_name, registration, model, " +
+                        "manufacturing_year, fuel_type " +
+                        "FROM vehicles WHERE id = ?",
+                new String[]{String.valueOf(vehicleId)}
+        );
+
+        if (cursor.moveToFirst()) {
+
+            vehicleDetails.add(cursor.getString(0));
+            vehicleDetails.add(cursor.getString(1));
+            vehicleDetails.add(cursor.getString(2));
+            vehicleDetails.add(cursor.getString(3));
+            vehicleDetails.add(cursor.getString(4));
+        }
+
+        cursor.close();
+
+        return vehicleDetails;
+    }
+
+
 }

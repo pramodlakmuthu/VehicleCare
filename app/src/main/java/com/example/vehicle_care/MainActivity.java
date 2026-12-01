@@ -18,6 +18,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout btnServiceHistory;
     private LinearLayout btnMaintenanceReminders;
     private LinearLayout btnDocumentExpiry;
+    private LinearLayout btnVehicleDetails;
 
     // Dashboard summary TextViews
     private TextView tvTotalVehicles;
@@ -38,6 +39,7 @@ public class MainActivity extends AppCompatActivity {
         btnMaintenanceReminders =
                 findViewById(R.id.btnMaintenanceReminders);
         btnDocumentExpiry = findViewById(R.id.btnDocumentExpiry);
+        btnVehicleDetails = findViewById(R.id.btnVehicleDetails);
 
         // Connect dashboard summary TextViews
         tvTotalVehicles = findViewById(R.id.tvTotalVehicles);
@@ -79,6 +81,15 @@ public class MainActivity extends AppCompatActivity {
             Intent intent = new Intent(
                     MainActivity.this,
                     DocumentExpiryActivity.class
+            );
+            startActivity(intent);
+        });
+
+        // Open Vehicle Details screen
+        btnVehicleDetails.setOnClickListener(v -> {
+            Intent intent = new Intent(
+                    MainActivity.this,
+                    VehicleDetailsActivity.class
             );
             startActivity(intent);
         });

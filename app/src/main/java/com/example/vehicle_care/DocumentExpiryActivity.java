@@ -10,11 +10,15 @@ import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.graphics.Color;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Locale;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 public class DocumentExpiryActivity extends AppCompatActivity {
 
@@ -107,7 +111,7 @@ public class DocumentExpiryActivity extends AppCompatActivity {
                 (view, year, month, day) -> {
 
                     String date = String.format(
-                            java.util.Locale.US,
+                            Locale.US,
                             "%04d-%02d-%02d",
                             year,
                             month + 1,
@@ -149,6 +153,24 @@ public class DocumentExpiryActivity extends AppCompatActivity {
             return;
         }
 
+        // Validate date and prevent past expiry dates for new records
+        try {
+            LocalDate selectedDate = LocalDate.parse(date);
+
+            if (selectedDate.isBefore(LocalDate.now())) {
+                Toast.makeText(this,
+                        "Please select a future expiry date.",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+        } catch (Exception e) {
+            Toast.makeText(this,
+                    "Invalid date. Please select again.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         int position = spDocumentVehicle.getSelectedItemPosition();
 
         if (position < 0 || position >= vehicleIds.size()) {
@@ -186,6 +208,32 @@ public class DocumentExpiryActivity extends AppCompatActivity {
         }
     }
 
+    // Calculate document expiry status
+    private String getExpiryStatus(String expiryDate) {
+
+        try {
+            LocalDate expiry = LocalDate.parse(expiryDate);
+            LocalDate today = LocalDate.now();
+
+            long daysRemaining = ChronoUnit.DAYS.between(
+                    today,
+                    expiry
+            );
+
+            if (daysRemaining < 0) {
+                return "Expired";
+            } else if (daysRemaining <= 30) {
+                return "Expiring Soon";
+            } else {
+                return "Valid";
+            }
+
+        } catch (Exception e) {
+            return "Invalid Date";
+        }
+    }
+
+    // Display saved documents with expiry status
     private void displayDocuments() {
 
         documentContainer.removeAllViews();
@@ -207,9 +255,36 @@ public class DocumentExpiryActivity extends AppCompatActivity {
 
                 TextView documentText = new TextView(this);
 
-                documentText.setText(document);
+                String expiryDate = "";
+
+                // Extract expiry date from saved document details
+                String[] lines = document.split("\n");
+
+                for (String line : lines) {
+                    if (line.startsWith("Expiry Date: ")) {
+                        expiryDate = line.replace(
+                                "Expiry Date: ", ""
+                        ).trim();
+                        break;
+                    }
+                }
+
+                String status = getExpiryStatus(expiryDate);
+
+                documentText.setText(
+                        document + "\nStatus: " + status
+                );
+
                 documentText.setTextSize(16);
                 documentText.setPadding(20, 20, 20, 20);
+
+                if (status.equals("Expired")) {
+                    documentText.setTextColor(Color.RED);
+                } else if (status.equals("Expiring Soon")) {
+                    documentText.setTextColor(Color.rgb(230, 140, 0));
+                } else {
+                    documentText.setTextColor(Color.rgb(0, 130, 60));
+                }
 
                 documentText.setBackgroundResource(
                         android.R.drawable.dialog_holo_light_frame
