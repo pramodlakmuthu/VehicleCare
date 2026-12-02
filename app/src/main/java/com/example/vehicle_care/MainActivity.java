@@ -6,6 +6,8 @@ import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+import android.app.AlertDialog;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -20,7 +22,6 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout btnDocumentExpiry;
     private LinearLayout btnVehicleDetails;
 
-    // Dashboard summary TextViews
     private TextView tvTotalVehicles;
     private TextView tvTotalServices;
     private TextView tvTotalReminders;
@@ -41,7 +42,6 @@ public class MainActivity extends AppCompatActivity {
         btnDocumentExpiry = findViewById(R.id.btnDocumentExpiry);
         btnVehicleDetails = findViewById(R.id.btnVehicleDetails);
 
-        // Connect dashboard summary TextViews
         tvTotalVehicles = findViewById(R.id.tvTotalVehicles);
         tvTotalServices = findViewById(R.id.tvTotalServices);
         tvTotalReminders = findViewById(R.id.tvTotalReminders);
@@ -49,49 +49,39 @@ public class MainActivity extends AppCompatActivity {
 
         databaseHelper = new DatabaseHelper(this);
 
-        // Open Add Vehicle screen
         btnAddVehicle.setOnClickListener(v -> {
-            Intent intent = new Intent(
+            startActivity(new Intent(
                     MainActivity.this,
                     AddVehicleActivity.class
-            );
-            startActivity(intent);
+            ));
         });
 
-        // Open Service History screen
         btnServiceHistory.setOnClickListener(v -> {
-            Intent intent = new Intent(
+            startActivity(new Intent(
                     MainActivity.this,
                     ServiceHistoryActivity.class
-            );
-            startActivity(intent);
+            ));
         });
 
-        // Open Maintenance Reminders screen
         btnMaintenanceReminders.setOnClickListener(v -> {
-            Intent intent = new Intent(
+            startActivity(new Intent(
                     MainActivity.this,
                     MaintenanceRemindersActivity.class
-            );
-            startActivity(intent);
+            ));
         });
 
-        // Open Document Expiry Tracker screen
         btnDocumentExpiry.setOnClickListener(v -> {
-            Intent intent = new Intent(
+            startActivity(new Intent(
                     MainActivity.this,
                     DocumentExpiryActivity.class
-            );
-            startActivity(intent);
+            ));
         });
 
-        // Open Vehicle Details screen
         btnVehicleDetails.setOnClickListener(v -> {
-            Intent intent = new Intent(
+            startActivity(new Intent(
                     MainActivity.this,
                     VehicleDetailsActivity.class
-            );
-            startActivity(intent);
+            ));
         });
 
         displayVehicles();
@@ -128,13 +118,16 @@ public class MainActivity extends AppCompatActivity {
         );
     }
 
-    // Display saved vehicles
+    // Display saved vehicles with Delete buttons
     private void displayVehicles() {
 
         vehicleContainer.removeAllViews();
 
         ArrayList<String> vehicles =
                 databaseHelper.getAllVehicles();
+
+        ArrayList<Integer> vehicleIds =
+                databaseHelper.getVehicleIds();
 
         if (vehicles.isEmpty()) {
 
@@ -147,17 +140,72 @@ public class MainActivity extends AppCompatActivity {
 
         } else {
 
-            for (String vehicle : vehicles) {
+            for (int i = 0; i < vehicles.size(); i++) {
+
+                final int vehicleId = vehicleIds.get(i);
+
+                LinearLayout vehicleCard =
+                        new LinearLayout(this);
+
+                vehicleCard.setOrientation(
+                        LinearLayout.VERTICAL
+                );
+
+                vehicleCard.setPadding(20, 20, 20, 20);
+                vehicleCard.setBackgroundResource(
+                        android.R.drawable.dialog_holo_light_frame
+                );
 
                 TextView vehicleText = new TextView(this);
 
-                vehicleText.setText(vehicle);
+                vehicleText.setText(vehicles.get(i));
                 vehicleText.setTextSize(16);
-                vehicleText.setPadding(20, 20, 20, 20);
 
-                vehicleText.setBackgroundResource(
-                        android.R.drawable.dialog_holo_light_frame
-                );
+                vehicleCard.addView(vehicleText);
+
+                Button btnDelete = new Button(this);
+
+                btnDelete.setText("Delete Vehicle");
+
+                vehicleCard.addView(btnDelete);
+
+                btnDelete.setOnClickListener(v -> {
+
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Delete Vehicle?")
+                            .setMessage(
+                                    "Are you sure you want to delete this vehicle?\n\n" +
+                                            "Its service history, maintenance reminders " +
+                                            "and document records will also be deleted."
+                            )
+                            .setPositiveButton("Delete", (dialog, which) -> {
+
+                                boolean deleted =
+                                        databaseHelper.deleteVehicle(vehicleId);
+
+                                if (deleted) {
+
+                                    Toast.makeText(
+                                            MainActivity.this,
+                                            "Vehicle deleted successfully",
+                                            Toast.LENGTH_SHORT
+                                    ).show();
+
+                                    displayVehicles();
+                                    updateDashboardCounts();
+
+                                } else {
+
+                                    Toast.makeText(
+                                            MainActivity.this,
+                                            "Vehicle deletion failed",
+                                            Toast.LENGTH_SHORT
+                                    ).show();
+                                }
+                            })
+                            .setNegativeButton("Cancel", null)
+                            .show();
+                });
 
                 LinearLayout.LayoutParams params =
                         new LinearLayout.LayoutParams(
@@ -167,7 +215,7 @@ public class MainActivity extends AppCompatActivity {
 
                 params.setMargins(0, 8, 0, 8);
 
-                vehicleContainer.addView(vehicleText, params);
+                vehicleContainer.addView(vehicleCard, params);
             }
         }
     }
