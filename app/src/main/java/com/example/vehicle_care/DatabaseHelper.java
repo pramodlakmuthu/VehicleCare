@@ -14,11 +14,6 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "vehiclecare.db";
     private static final int DATABASE_VERSION = 4;
 
-    private static final String TABLE_VEHICLES = "vehicles";
-    private static final String TABLE_SERVICES = "service_records";
-    private static final String TABLE_REMINDERS = "maintenance_reminders";
-    private static final String TABLE_DOCUMENTS = "vehicle_documents";
-
     public DatabaseHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
     }
@@ -31,28 +26,27 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     @Override
     public void onCreate(SQLiteDatabase db) {
-
-        String createVehiclesTable =
-                "CREATE TABLE vehicles (" +
-                        "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                        "car_name TEXT, " +
-                        "registration TEXT UNIQUE, " +
-                        "model TEXT, " +
-                        "manufacturing_year INTEGER, " +
-                        "fuel_type TEXT)";
-
-        db.execSQL(createVehiclesTable);
-
+        createVehicleTable(db);
         createServiceTable(db);
         createReminderTable(db);
         createDocumentTable(db);
     }
 
-    // Create service history table
-    private void createServiceTable(SQLiteDatabase db) {
+    private void createVehicleTable(SQLiteDatabase db) {
+        db.execSQL(
+                "CREATE TABLE IF NOT EXISTS vehicles (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                        "car_name TEXT, " +
+                        "registration TEXT UNIQUE, " +
+                        "model TEXT, " +
+                        "manufacturing_year INTEGER, " +
+                        "fuel_type TEXT)"
+        );
+    }
 
-        String createServicesTable =
-                "CREATE TABLE service_records (" +
+    private void createServiceTable(SQLiteDatabase db) {
+        db.execSQL(
+                "CREATE TABLE IF NOT EXISTS service_records (" +
                         "service_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                         "vehicle_id INTEGER, " +
                         "service_date TEXT, " +
@@ -60,84 +54,71 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                         "service_cost REAL, " +
                         "description TEXT, " +
                         "FOREIGN KEY(vehicle_id) REFERENCES vehicles(id) " +
-                        "ON DELETE CASCADE)";
-
-        db.execSQL(createServicesTable);
+                        "ON DELETE CASCADE)"
+        );
     }
 
-    // Create maintenance reminders table
     private void createReminderTable(SQLiteDatabase db) {
-
-        String createReminderTable =
-                "CREATE TABLE maintenance_reminders (" +
+        db.execSQL(
+                "CREATE TABLE IF NOT EXISTS maintenance_reminders (" +
                         "reminder_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                         "vehicle_id INTEGER, " +
                         "reminder_title TEXT, " +
                         "reminder_date TEXT, " +
                         "reminder_description TEXT, " +
                         "FOREIGN KEY(vehicle_id) REFERENCES vehicles(id) " +
-                        "ON DELETE CASCADE)";
-
-        db.execSQL(createReminderTable);
+                        "ON DELETE CASCADE)"
+        );
     }
 
-    // Create document expiry table
     private void createDocumentTable(SQLiteDatabase db) {
-
-        String createDocumentTable =
-                "CREATE TABLE vehicle_documents (" +
+        db.execSQL(
+                "CREATE TABLE IF NOT EXISTS vehicle_documents (" +
                         "document_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                         "vehicle_id INTEGER, " +
                         "document_type TEXT, " +
                         "expiry_date TEXT, " +
                         "description TEXT, " +
                         "FOREIGN KEY(vehicle_id) REFERENCES vehicles(id) " +
-                        "ON DELETE CASCADE)";
-
-        db.execSQL(createDocumentTable);
+                        "ON DELETE CASCADE)"
+        );
     }
 
     @Override
-    public void onUpgrade(SQLiteDatabase db,
-                          int oldVersion,
-                          int newVersion) {
+    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
 
-        if (oldVersion < 2) {
-            createServiceTable(db);
-        }
-
-        if (oldVersion < 3) {
-            createReminderTable(db);
-        }
-
-        if (oldVersion < 4) {
-            createDocumentTable(db);
-        }
+        // Preserve existing records and create any missing tables.
+        createVehicleTable(db);
+        createServiceTable(db);
+        createReminderTable(db);
+        createDocumentTable(db);
     }
 
-    // Insert vehicle
-    public boolean insertVehicle(String carName,
-                                 String registration,
-                                 String model,
-                                 int year,
-                                 String fuelType) {
+    // =====================================================
+    // VEHICLE METHODS
+    // =====================================================
+
+    public boolean insertVehicle(
+            String carName,
+            String registration,
+            String model,
+            int year,
+            String fuelType) {
 
         SQLiteDatabase db = this.getWritableDatabase();
 
         ContentValues values = new ContentValues();
-
         values.put("car_name", carName);
         values.put("registration", registration);
         values.put("model", model);
         values.put("manufacturing_year", year);
         values.put("fuel_type", fuelType);
 
-        long result = db.insert(TABLE_VEHICLES, null, values);
+        long result = db.insert("vehicles", null, values);
 
         return result != -1;
     }
 
-    // Get all vehicles for dashboard
     public ArrayList<String> getAllVehicles() {
 
         ArrayList<String> vehicleList = new ArrayList<>();
@@ -151,20 +132,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         if (cursor.moveToFirst()) {
             do {
-                String carName = cursor.getString(1);
-                String registration = cursor.getString(2);
-                String model = cursor.getString(3);
-                String year = cursor.getString(4);
-                String fuelType = cursor.getString(5);
+                String vehicle =
+                        "Car Name: " + cursor.getString(1) +
+                                "\nRegistration: " + cursor.getString(2) +
+                                "\nModel: " + cursor.getString(3) +
+                                "\nManufacturing Year: " + cursor.getInt(4) +
+                                "\nFuel Type: " + cursor.getString(5);
 
-                String vehicleDetails =
-                        carName + "\n" +
-                                "Registration: " + registration + "\n" +
-                                "Model: " + model + "\n" +
-                                "Year: " + year + "\n" +
-                                "Fuel: " + fuelType;
-
-                vehicleList.add(vehicleDetails);
+                vehicleList.add(vehicle);
 
             } while (cursor.moveToNext());
         }
@@ -174,37 +149,31 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return vehicleList;
     }
 
-    // Get vehicle names
     public ArrayList<String> getVehicleNames() {
 
-        ArrayList<String> vehicleNames = new ArrayList<>();
+        ArrayList<String> names = new ArrayList<>();
 
         SQLiteDatabase db = this.getReadableDatabase();
 
         Cursor cursor = db.rawQuery(
-                "SELECT car_name, registration FROM vehicles ORDER BY id DESC",
+                "SELECT car_name FROM vehicles ORDER BY id DESC",
                 null
         );
 
         if (cursor.moveToFirst()) {
             do {
-                String name = cursor.getString(0);
-                String registration = cursor.getString(1);
-
-                vehicleNames.add(name + " - " + registration);
-
+                names.add(cursor.getString(0));
             } while (cursor.moveToNext());
         }
 
         cursor.close();
 
-        return vehicleNames;
+        return names;
     }
 
-    // Get vehicle IDs
     public ArrayList<Integer> getVehicleIds() {
 
-        ArrayList<Integer> vehicleIds = new ArrayList<>();
+        ArrayList<Integer> ids = new ArrayList<>();
 
         SQLiteDatabase db = this.getReadableDatabase();
 
@@ -215,239 +184,225 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         if (cursor.moveToFirst()) {
             do {
-                vehicleIds.add(cursor.getInt(0));
+                ids.add(cursor.getInt(0));
             } while (cursor.moveToNext());
         }
 
         cursor.close();
 
-        return vehicleIds;
+        return ids;
     }
 
-    // Insert service record
-    public boolean insertService(int vehicleId,
-                                 String serviceDate,
-                                 String serviceType,
-                                 double serviceCost,
-                                 String description) {
+    public ArrayList<String> getVehicleDetails(int vehicleId) {
+
+        ArrayList<String> details = new ArrayList<>();
+
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        Cursor cursor = db.rawQuery(
+                "SELECT * FROM vehicles WHERE id = ?",
+                new String[]{String.valueOf(vehicleId)}
+        );
+
+        if (cursor.moveToFirst()) {
+            details.add(cursor.getString(1)); // Car name
+            details.add(cursor.getString(2)); // Registration
+            details.add(cursor.getString(3)); // Model
+            details.add(cursor.getString(4)); // Manufacturing year
+            details.add(cursor.getString(5)); // Fuel type
+        }
+
+        cursor.close();
+
+        return details;
+    }
+
+    public boolean deleteVehicle(int vehicleId) {
+
+        SQLiteDatabase db = this.getWritableDatabase();
+
+        int result = db.delete(
+                "vehicles",
+                "id = ?",
+                new String[]{String.valueOf(vehicleId)}
+        );
+
+        return result > 0;
+    }
+
+    public int getVehicleCount() {
+
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        Cursor cursor = db.rawQuery(
+                "SELECT COUNT(*) FROM vehicles",
+                null
+        );
+
+        int count = 0;
+
+        if (cursor.moveToFirst()) {
+            count = cursor.getInt(0);
+        }
+
+        cursor.close();
+
+        return count;
+    }
+
+    // =====================================================
+    // SERVICE HISTORY METHODS
+    // =====================================================
+
+    public boolean insertService(
+            int vehicleId,
+            String serviceDate,
+            String serviceType,
+            double serviceCost,
+            String description) {
 
         SQLiteDatabase db = this.getWritableDatabase();
 
         ContentValues values = new ContentValues();
-
         values.put("vehicle_id", vehicleId);
         values.put("service_date", serviceDate);
         values.put("service_type", serviceType);
         values.put("service_cost", serviceCost);
         values.put("description", description);
 
-        long result = db.insert(TABLE_SERVICES, null, values);
+        long result = db.insert("service_records", null, values);
 
         return result != -1;
     }
 
-    // Get all service records
     public ArrayList<String> getAllServiceRecords() {
 
-        ArrayList<String> serviceList = new ArrayList<>();
+        ArrayList<String> records = new ArrayList<>();
 
         SQLiteDatabase db = this.getReadableDatabase();
 
         Cursor cursor = db.rawQuery(
-                "SELECT vehicles.car_name, vehicles.registration, " +
-                        "service_records.service_date, " +
-                        "service_records.service_type, " +
-                        "service_records.service_cost, " +
-                        "service_records.description " +
-                        "FROM service_records " +
-                        "INNER JOIN vehicles " +
-                        "ON service_records.vehicle_id = vehicles.id " +
-                        "ORDER BY service_records.service_id DESC",
+                "SELECT s.*, v.car_name " +
+                        "FROM service_records s " +
+                        "INNER JOIN vehicles v ON s.vehicle_id = v.id " +
+                        "ORDER BY s.service_id DESC",
                 null
         );
 
         if (cursor.moveToFirst()) {
             do {
-                String carName = cursor.getString(0);
-                String registration = cursor.getString(1);
-                String date = cursor.getString(2);
-                String type = cursor.getString(3);
-                String cost = cursor.getString(4);
-                String description = cursor.getString(5);
+                String record =
+                        "Vehicle: " + cursor.getString(6) +
+                                "\nService Date: " + cursor.getString(2) +
+                                "\nService Type: " + cursor.getString(3) +
+                                "\nService Cost: " + cursor.getDouble(4) +
+                                "\nDescription: " + cursor.getString(5);
 
-                String serviceDetails =
-                        carName + " (" + registration + ")\n" +
-                                "Date: " + date + "\n" +
-                                "Service: " + type + "\n" +
-                                "Cost: " + cost + "\n" +
-                                "Description: " + description;
-
-                serviceList.add(serviceDetails);
+                records.add(record);
 
             } while (cursor.moveToNext());
         }
 
         cursor.close();
 
-        return serviceList;
+        return records;
     }
 
-    // Insert maintenance reminder
-    public boolean insertReminder(int vehicleId,
-                                  String title,
-                                  String date,
-                                  String description) {
+    public ArrayList<Integer> getAllServiceRecordIds() {
 
-        SQLiteDatabase db = this.getWritableDatabase();
-
-        ContentValues values = new ContentValues();
-
-        values.put("vehicle_id", vehicleId);
-        values.put("reminder_title", title);
-        values.put("reminder_date", date);
-        values.put("reminder_description", description);
-
-        long result = db.insert(TABLE_REMINDERS, null, values);
-
-        return result != -1;
-    }
-
-    // Get all maintenance reminders
-    public ArrayList<String> getAllReminders() {
-
-        ArrayList<String> reminderList = new ArrayList<>();
+        ArrayList<Integer> ids = new ArrayList<>();
 
         SQLiteDatabase db = this.getReadableDatabase();
 
         Cursor cursor = db.rawQuery(
-                "SELECT vehicles.car_name, " +
-                        "vehicles.registration, " +
-                        "maintenance_reminders.reminder_title, " +
-                        "maintenance_reminders.reminder_date, " +
-                        "maintenance_reminders.reminder_description " +
-                        "FROM maintenance_reminders " +
-                        "INNER JOIN vehicles " +
-                        "ON maintenance_reminders.vehicle_id = vehicles.id " +
-                        "ORDER BY maintenance_reminders.reminder_id DESC",
+                "SELECT service_id FROM service_records " +
+                        "ORDER BY service_id DESC",
                 null
         );
 
         if (cursor.moveToFirst()) {
             do {
-                String carName = cursor.getString(0);
-                String registration = cursor.getString(1);
-                String title = cursor.getString(2);
-                String date = cursor.getString(3);
-                String description = cursor.getString(4);
-
-                String reminderDetails =
-                        carName + " (" + registration + ")\n" +
-                                "Reminder: " + title + "\n" +
-                                "Date: " + date + "\n" +
-                                "Description: " + description;
-
-                reminderList.add(reminderDetails);
-
+                ids.add(cursor.getInt(0));
             } while (cursor.moveToNext());
         }
 
         cursor.close();
 
-        return reminderList;
+        return ids;
     }
 
-    // Insert document
-    public boolean insertDocument(int vehicleId,
-                                  String documentType,
-                                  String expiryDate,
-                                  String description) {
+    public ArrayList<String> getServiceRecordDetails(int serviceId) {
+
+        ArrayList<String> details = new ArrayList<>();
+
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        Cursor cursor = db.rawQuery(
+                "SELECT vehicle_id, service_date, service_type, " +
+                        "service_cost, description " +
+                        "FROM service_records WHERE service_id = ?",
+                new String[]{String.valueOf(serviceId)}
+        );
+
+        if (cursor.moveToFirst()) {
+            details.add(cursor.getString(0));
+            details.add(cursor.getString(1));
+            details.add(cursor.getString(2));
+            details.add(cursor.getString(3));
+            details.add(cursor.getString(4));
+        }
+
+        cursor.close();
+
+        return details;
+    }
+
+    public boolean updateService(
+            int serviceId,
+            int vehicleId,
+            String serviceDate,
+            String serviceType,
+            double serviceCost,
+            String description) {
 
         SQLiteDatabase db = this.getWritableDatabase();
 
         ContentValues values = new ContentValues();
-
         values.put("vehicle_id", vehicleId);
-        values.put("document_type", documentType);
-        values.put("expiry_date", expiryDate);
+        values.put("service_date", serviceDate);
+        values.put("service_type", serviceType);
+        values.put("service_cost", serviceCost);
         values.put("description", description);
 
-        long result = db.insert(TABLE_DOCUMENTS, null, values);
-
-        return result != -1;
-    }
-
-    // Get all documents
-    public ArrayList<String> getAllDocuments() {
-
-        ArrayList<String> documentList = new ArrayList<>();
-
-        SQLiteDatabase db = this.getReadableDatabase();
-
-        Cursor cursor = db.rawQuery(
-                "SELECT vehicles.car_name, " +
-                        "vehicles.registration, " +
-                        "vehicle_documents.document_type, " +
-                        "vehicle_documents.expiry_date, " +
-                        "vehicle_documents.description " +
-                        "FROM vehicle_documents " +
-                        "INNER JOIN vehicles " +
-                        "ON vehicle_documents.vehicle_id = vehicles.id " +
-                        "ORDER BY vehicle_documents.document_id DESC",
-                null
+        int result = db.update(
+                "service_records",
+                values,
+                "service_id = ?",
+                new String[]{String.valueOf(serviceId)}
         );
 
-        if (cursor.moveToFirst()) {
-            do {
-                String carName = cursor.getString(0);
-                String registration = cursor.getString(1);
-                String type = cursor.getString(2);
-                String date = cursor.getString(3);
-                String description = cursor.getString(4);
-
-                String documentDetails =
-                        carName + " (" + registration + ")\n" +
-                                "Document: " + type + "\n" +
-                                "Expiry Date: " + date + "\n" +
-                                "Description: " + description;
-
-                documentList.add(documentDetails);
-
-            } while (cursor.moveToNext());
-        }
-
-        cursor.close();
-
-        return documentList;
+        return result > 0;
     }
 
-    // Get total number of registered vehicles
-    public int getVehicleCount() {
+    public boolean deleteService(int serviceId) {
 
-        SQLiteDatabase db = this.getReadableDatabase();
+        SQLiteDatabase db = this.getWritableDatabase();
 
-        Cursor cursor = db.rawQuery(
-                "SELECT COUNT(*) FROM " + TABLE_VEHICLES,
-                null
+        int result = db.delete(
+                "service_records",
+                "service_id = ?",
+                new String[]{String.valueOf(serviceId)}
         );
 
-        int count = 0;
-
-        if (cursor.moveToFirst()) {
-            count = cursor.getInt(0);
-        }
-
-        cursor.close();
-
-        return count;
+        return result > 0;
     }
 
-    // Get total number of service records
     public int getServiceCount() {
 
         SQLiteDatabase db = this.getReadableDatabase();
 
         Cursor cursor = db.rawQuery(
-                "SELECT COUNT(*) FROM " + TABLE_SERVICES,
+                "SELECT COUNT(*) FROM service_records",
                 null
         );
 
@@ -462,13 +417,157 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return count;
     }
 
-    // Get total number of maintenance reminders
+    // =====================================================
+    // MAINTENANCE REMINDER METHODS
+    // =====================================================
+
+    public boolean insertReminder(
+            int vehicleId,
+            String title,
+            String date,
+            String description) {
+
+        SQLiteDatabase db = this.getWritableDatabase();
+
+        ContentValues values = new ContentValues();
+        values.put("vehicle_id", vehicleId);
+        values.put("reminder_title", title);
+        values.put("reminder_date", date);
+        values.put("reminder_description", description);
+
+        long result = db.insert(
+                "maintenance_reminders",
+                null,
+                values
+        );
+
+        return result != -1;
+    }
+
+    public ArrayList<String> getAllReminders() {
+
+        ArrayList<String> reminders = new ArrayList<>();
+
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        Cursor cursor = db.rawQuery(
+                "SELECT r.*, v.car_name " +
+                        "FROM maintenance_reminders r " +
+                        "INNER JOIN vehicles v ON r.vehicle_id = v.id " +
+                        "ORDER BY r.reminder_id DESC",
+                null
+        );
+
+        if (cursor.moveToFirst()) {
+            do {
+                String reminder =
+                        "Vehicle: " + cursor.getString(5) +
+                                "\nReminder Title: " + cursor.getString(2) +
+                                "\nReminder Date: " + cursor.getString(3) +
+                                "\nDescription: " + cursor.getString(4);
+
+                reminders.add(reminder);
+
+            } while (cursor.moveToNext());
+        }
+
+        cursor.close();
+
+        return reminders;
+    }
+
+    public ArrayList<Integer> getAllReminderIds() {
+
+        ArrayList<Integer> ids = new ArrayList<>();
+
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        Cursor cursor = db.rawQuery(
+                "SELECT reminder_id FROM maintenance_reminders " +
+                        "ORDER BY reminder_id DESC",
+                null
+        );
+
+        if (cursor.moveToFirst()) {
+            do {
+                ids.add(cursor.getInt(0));
+            } while (cursor.moveToNext());
+        }
+
+        cursor.close();
+
+        return ids;
+    }
+
+    public ArrayList<String> getReminderDetails(int reminderId) {
+
+        ArrayList<String> details = new ArrayList<>();
+
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        Cursor cursor = db.rawQuery(
+                "SELECT vehicle_id, reminder_title, reminder_date, " +
+                        "reminder_description " +
+                        "FROM maintenance_reminders WHERE reminder_id = ?",
+                new String[]{String.valueOf(reminderId)}
+        );
+
+        if (cursor.moveToFirst()) {
+            details.add(cursor.getString(0));
+            details.add(cursor.getString(1));
+            details.add(cursor.getString(2));
+            details.add(cursor.getString(3));
+        }
+
+        cursor.close();
+
+        return details;
+    }
+
+    public boolean updateReminder(
+            int reminderId,
+            int vehicleId,
+            String title,
+            String date,
+            String description) {
+
+        SQLiteDatabase db = this.getWritableDatabase();
+
+        ContentValues values = new ContentValues();
+        values.put("vehicle_id", vehicleId);
+        values.put("reminder_title", title);
+        values.put("reminder_date", date);
+        values.put("reminder_description", description);
+
+        int result = db.update(
+                "maintenance_reminders",
+                values,
+                "reminder_id = ?",
+                new String[]{String.valueOf(reminderId)}
+        );
+
+        return result > 0;
+    }
+
+    public boolean deleteReminder(int reminderId) {
+
+        SQLiteDatabase db = this.getWritableDatabase();
+
+        int result = db.delete(
+                "maintenance_reminders",
+                "reminder_id = ?",
+                new String[]{String.valueOf(reminderId)}
+        );
+
+        return result > 0;
+    }
+
     public int getReminderCount() {
 
         SQLiteDatabase db = this.getReadableDatabase();
 
         Cursor cursor = db.rawQuery(
-                "SELECT COUNT(*) FROM " + TABLE_REMINDERS,
+                "SELECT COUNT(*) FROM maintenance_reminders",
                 null
         );
 
@@ -483,13 +582,156 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return count;
     }
 
-    // Get total number of saved documents
+    // =====================================================
+    // DOCUMENT EXPIRY METHODS
+    // =====================================================
+
+    public boolean insertDocument(
+            int vehicleId,
+            String documentType,
+            String expiryDate,
+            String description) {
+
+        SQLiteDatabase db = this.getWritableDatabase();
+
+        ContentValues values = new ContentValues();
+        values.put("vehicle_id", vehicleId);
+        values.put("document_type", documentType);
+        values.put("expiry_date", expiryDate);
+        values.put("description", description);
+
+        long result = db.insert(
+                "vehicle_documents",
+                null,
+                values
+        );
+
+        return result != -1;
+    }
+
+    public ArrayList<String> getAllDocuments() {
+
+        ArrayList<String> documents = new ArrayList<>();
+
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        Cursor cursor = db.rawQuery(
+                "SELECT d.*, v.car_name " +
+                        "FROM vehicle_documents d " +
+                        "INNER JOIN vehicles v ON d.vehicle_id = v.id " +
+                        "ORDER BY d.document_id DESC",
+                null
+        );
+
+        if (cursor.moveToFirst()) {
+            do {
+                String document =
+                        "Vehicle: " + cursor.getString(5) +
+                                "\nDocument Type: " + cursor.getString(2) +
+                                "\nExpiry Date: " + cursor.getString(3) +
+                                "\nDescription: " + cursor.getString(4);
+
+                documents.add(document);
+
+            } while (cursor.moveToNext());
+        }
+
+        cursor.close();
+
+        return documents;
+    }
+
+    public ArrayList<Integer> getAllDocumentIds() {
+
+        ArrayList<Integer> ids = new ArrayList<>();
+
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        Cursor cursor = db.rawQuery(
+                "SELECT document_id FROM vehicle_documents " +
+                        "ORDER BY document_id DESC",
+                null
+        );
+
+        if (cursor.moveToFirst()) {
+            do {
+                ids.add(cursor.getInt(0));
+            } while (cursor.moveToNext());
+        }
+
+        cursor.close();
+
+        return ids;
+    }
+
+    public ArrayList<String> getDocumentDetails(int documentId) {
+
+        ArrayList<String> details = new ArrayList<>();
+
+        SQLiteDatabase db = this.getReadableDatabase();
+
+        Cursor cursor = db.rawQuery(
+                "SELECT vehicle_id, document_type, expiry_date, description " +
+                        "FROM vehicle_documents WHERE document_id = ?",
+                new String[]{String.valueOf(documentId)}
+        );
+
+        if (cursor.moveToFirst()) {
+            details.add(cursor.getString(0));
+            details.add(cursor.getString(1));
+            details.add(cursor.getString(2));
+            details.add(cursor.getString(3));
+        }
+
+        cursor.close();
+
+        return details;
+    }
+
+    public boolean updateDocument(
+            int documentId,
+            int vehicleId,
+            String documentType,
+            String expiryDate,
+            String description) {
+
+        SQLiteDatabase db = this.getWritableDatabase();
+
+        ContentValues values = new ContentValues();
+        values.put("vehicle_id", vehicleId);
+        values.put("document_type", documentType);
+        values.put("expiry_date", expiryDate);
+        values.put("description", description);
+
+        int result = db.update(
+                "vehicle_documents",
+                values,
+                "document_id = ?",
+                new String[]{String.valueOf(documentId)}
+        );
+
+        return result > 0;
+    }
+
+    public boolean deleteDocument(int documentId) {
+
+        SQLiteDatabase db = this.getWritableDatabase();
+
+        int result = db.delete(
+                "vehicle_documents",
+                "document_id = ?",
+                new String[]{String.valueOf(documentId)}
+        );
+
+        return result > 0;
+    }
+
     public int getDocumentCount() {
 
         SQLiteDatabase db = this.getReadableDatabase();
 
         Cursor cursor = db.rawQuery(
-                "SELECT COUNT(*) FROM " + TABLE_DOCUMENTS,
+                "SELECT COUNT(*) FROM vehicle_documents",
                 null
         );
 
@@ -503,34 +745,4 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         return count;
     }
-
-    // Get details of one vehicle using its ID
-    public ArrayList<String> getVehicleDetails(int vehicleId) {
-
-        ArrayList<String> vehicleDetails = new ArrayList<>();
-
-        SQLiteDatabase db = this.getReadableDatabase();
-
-        Cursor cursor = db.rawQuery(
-                "SELECT car_name, registration, model, " +
-                        "manufacturing_year, fuel_type " +
-                        "FROM vehicles WHERE id = ?",
-                new String[]{String.valueOf(vehicleId)}
-        );
-
-        if (cursor.moveToFirst()) {
-
-            vehicleDetails.add(cursor.getString(0));
-            vehicleDetails.add(cursor.getString(1));
-            vehicleDetails.add(cursor.getString(2));
-            vehicleDetails.add(cursor.getString(3));
-            vehicleDetails.add(cursor.getString(4));
-        }
-
-        cursor.close();
-
-        return vehicleDetails;
-    }
-
-
 }
